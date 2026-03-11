@@ -1,0 +1,168 @@
+name: Check Upstream Updates
+
+on:
+  schedule:
+    # Every Monday at 9:00 UTC
+    - cron: '0 9 * * 1'
+  workflow_dispatch: # Manual trigger
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check-bootstrap:
+    runs-on: ubuntu-latest
+    outputs:
+      has_updates: ${{ steps.check.outputs.has_updates }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Add bootstrap remote
+        run: git remote add bootstrap https://github.com/alinaqi/claude-bootstrap.git 2>/dev/null || true
+
+      - name: Fetch bootstrap
+        run: git fetch bootstrap main
+
+      - name: Check for updates
+        id: check
+        run: |
+          CHANGES=$(git log HEAD..bootstrap/main --oneline 2>/dev/null || true)
+          if [ -n "$CHANGES" ]; then
+            COUNT=$(echo "$CHANGES" | wc -l | tr -d ' ')
+            echo "has_updates=true" >> "$GITHUB_OUTPUT"
+            echo "Bootstrap has $COUNT new commit(s)"
+          else
+            echo "has_updates=false" >> "$GITHUB_OUTPUT"
+            echo "Bootstrap is up to date"
+          fi
+
+  check-marvin:
+    runs-on: ubuntu-latest
+    outputs:
+      has_updates: ${{ steps.check.outputs.has_updates }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Add marvin remote
+        run: git remote add marvin https://github.com/SterlingChin/marvin-template.git 2>/dev/null || true
+
+      - name: Fetch marvin
+        run: git fetch marvin main
+
+      - name: Check for updates
+        id: check
+        run: |
+          CHANGES=$(git log HEAD..marvin/main --oneline 2>/dev/null || true)
+          if [ -n "$CHANGES" ]; then
+            COUNT=$(echo "$CHANGES" | wc -l | tr -d ' ')
+            echo "has_updates=true" >> "$GITHUB_OUTPUT"
+            echo "Marvin has $COUNT new commit(s)"
+          else
+            echo "has_updates=false" >> "$GITHUB_OUTPUT"
+            echo "Marvin is up to date"
+          fi
+
+  create-pr:
+    needs: [check-bootstrap, check-marvin]
+    if: needs.check-bootstrap.outputs.has_updates == 'true' || needs.check-marvin.outputs.has_updates == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Create update branch
+        run: |
+          BRANCH="upstream-update-$(date +%Y-%m-%d)"
+          git checkout -b "$BRANCH"
+          echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
+
+      - name: Pull bootstrap updates
+        if: needs.check-bootstrap.outputs.has_updates == 'true'
+        run: |
+          git remote add bootstrap https://github.com/alinaqi/claude-bootstrap.git 2>/dev/null || true
+          git fetch bootstrap main
+          git subtree pull --prefix=upstream/claude-bootstrap bootstrap main --squash \
+            -m "Update upstream/claude-bootstrap from bootstrap/main" || {
+            echo "BOOTSTRAP_CONFLICT=true" >> "$GITHUB_ENV"
+            echo "Bootstrap merge had conflicts - manual resolution needed"
+            git merge --abort 2>/dev/null || true
+          }
+
+      - name: Pull marvin updates
+        if: needs.check-marvin.outputs.has_updates == 'true' && env.BOOTSTRAP_CONFLICT != 'true'
+        run: |
+          git remote add marvin https://github.com/SterlingChin/marvin-template.git 2>/dev/null || true
+          git fetch marvin main
+          git subtree pull --prefix=upstream/marvin-template marvin main --squash \
+            -m "Update upstream/marvin-template from marvin/main" || {
+            echo "MARVIN_CONFLICT=true" >> "$GITHUB_ENV"
+            echo "Marvin merge had conflicts - manual resolution needed"
+            git merge --abort 2>/dev/null || true
+          }
+
+      - name: Build PR body
+        id: body
+        run: |
+          BODY="## Upstream Updates Available\n\n"
+
+          if [ "${{ needs.check-bootstrap.outputs.has_updates }}" = "true" ]; then
+            BODY+="### claude-bootstrap\n"
+            if [ "${{ env.BOOTSTRAP_CONFLICT }}" = "true" ]; then
+              BODY+="Merge conflict - needs manual resolution with \`./update.sh\`\n\n"
+            else
+              BODY+="Updated successfully.\n\n"
+            fi
+          fi
+
+          if [ "${{ needs.check-marvin.outputs.has_updates }}" = "true" ]; then
+            BODY+="### marvin-template\n"
+            if [ "${{ env.MARVIN_CONFLICT }}" = "true" ]; then
+              BODY+="Merge conflict - needs manual resolution with \`./update.sh\`\n\n"
+            else
+              BODY+="Updated successfully.\n\n"
+            fi
+          fi
+
+          BODY+="### After merging\n"
+          BODY+="Run \`./install.sh\` locally to apply changes to \`~/.claude/\`.\n\n"
+          BODY+="---\n"
+          BODY+="*Automated by check-upstream workflow*"
+
+          echo "body<<EOFBODY" >> "$GITHUB_OUTPUT"
+          echo -e "$BODY" >> "$GITHUB_OUTPUT"
+          echo "EOFBODY" >> "$GITHUB_OUTPUT"
+
+      - name: Push and create PR
+        if: env.BOOTSTRAP_CONFLICT != 'true' && env.MARVIN_CONFLICT != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git push -u origin "$BRANCH"
+          gh pr create \
+            --title "Update upstream ($(date +%Y-%m-%d))" \
+            --body "${{ steps.body.outputs.body }}" \
+            --label "upstream-update" 2>/dev/null || \
+          gh pr create \
+            --title "Update upstream ($(date +%Y-%m-%d))" \
+            --body "${{ steps.body.outputs.body }}"
+
+      - name: Notify if conflicts
+        if: env.BOOTSTRAP_CONFLICT == 'true' || env.MARVIN_CONFLICT == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create \
+            --title "Upstream update has merge conflicts ($(date +%Y-%m-%d))" \
+            --body "Run \`./update.sh\` locally to resolve conflicts manually." \
+            --label "upstream-update"
