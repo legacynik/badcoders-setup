@@ -205,7 +205,7 @@ clone_or_pull() {
     else
         log_ok "Cloning: $repo"
         if ! $DRY_RUN; then
-            safe_mkdir "$dest"
+            safe_mkdir "$(dirname "$dest")"
             git clone --depth 1 "https://github.com/$repo.git" "$dest" --quiet
         else
             log_dry "git clone --depth 1 https://github.com/$repo.git $dest"
@@ -329,8 +329,15 @@ mcp_add() {
     local name="$1"
     shift
     if mcp_is_registered "$name"; then
-        log_skip "MCP already registered: $name"
-        return 0
+        if $DO_UPDATE; then
+            log_ok "Re-registering MCP: $name"
+            if ! $DRY_RUN; then
+                claude mcp remove "$name" -s user 2>/dev/null || true
+            fi
+        else
+            log_skip "MCP already registered: $name"
+            return 0
+        fi
     fi
     log_ok "Adding MCP: $name"
     if ! $DRY_RUN; then
@@ -495,7 +502,7 @@ if ask_yes_no "marketing-skills" "Install marketing-skills?"; then
     fi
 
     if [ -d "$MARKETING_CACHE/_marketing-tools" ]; then
-        safe_cp_dir "$MARKETING_CACHE/_marketing-tools" "$CLAUDE_DIR"
+        safe_cp_dir "$MARKETING_CACHE/_marketing-tools" "$CLAUDE_DIR/skills"
         log_ok "Extras: _marketing-tools"
     fi
 else
