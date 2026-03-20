@@ -1,0 +1,90 @@
+{
+  "core": [
+    {
+      "name": "claude-bootstrap",
+      "repo": "alinaqi/claude-bootstrap",
+      "description": "46 skills: TDD, security, code review, agents, databases",
+      "install": {
+        "skills": "skills/*/",
+        "commands": "commands/*.md",
+        "hooks": "hooks/*"
+      }
+    },
+    {
+      "name": "marvin-template",
+      "repo": "SterlingChin/marvin-template",
+      "description": "Session management, daily briefing, goal tracking",
+      "install": {
+        "skills_flat": ".claude/skills/*.md",
+        "skills_folder": "skills/*/SKILL.md"
+      }
+    }
+  ],
+  "optional": [
+    {
+      "name": "marketing-skills",
+      "repo": "coreyhaines31/marketingskills",
+      "emoji": "🎯",
+      "description": "34 skills: copywriting, SEO, CRO, paid-ads, analytics + 60 tool integrations",
+      "install": {
+        "skills": "skills/*/",
+        "extras": "_marketing-tools/"
+      }
+    },
+    {
+      "name": "n8n",
+      "type": "local",
+      "path": "custom/integrations/n8n",
+      "emoji": "🔧",
+      "description": "Debug workflows, sync, dev manager scripts"
+    },
+    {
+      "name": "bmad",
+      "type": "npm",
+      "package": "bmad-method",
+      "emoji": "📋",
+      "description": "Agile PM: *pm, *architect, *dev, *qa agents + 35 workflows"
+    },
+    {
+      "name": "archon",
+      "repo": "coleam00/Archon",
+      "emoji": "🤖",
+      "description": "AI agent builder framework with knowledge management"
+    }
+  ],
+  "mcp": {
+    "core": [
+      {
+        "name": "context7",
+        "command": "claude mcp add context7 -s user -- npx -y @upstash/context7-mcp",
+        "description": "Docs aggiornate per qualsiasi libreria"
+      },
+      {
+        "name": "sequential-thinking",
+        "command": "claude mcp add sequential-thinking -s user -- npx -y @modelcontextprotocol/server-sequential-thinking",
+        "description": "Ragionamento strutturato step-by-step"
+      },
+      {
+        "name": "shadcn",
+        "command": "claude mcp add --transport http shadcn -s user https://www.shadcn.io/api/mcp",
+        "description": "UI component lookup"
+      }
+    ],
+    "core_with_detection": [
+      {
+        "name": "CodeGraphContext",
+        "detect": "command -v cgc",
+        "command": "claude mcp add CodeGraphContext -s user -- cgc mcp start",
+        "description": "Analisi relazioni nel codice (richiede cgc CLI)"
+      }
+    ],
+    "core_with_key": [
+      {
+        "name": "firecrawl",
+        "env_var": "FIRECRAWL_API_KEY",
+        "command_template": "claude mcp add firecrawl -s user -e FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY} -- npx -y firecrawl-mcp",
+        "description": "Web scraping, search, crawl"
+      }
+    ]
+  }
+}

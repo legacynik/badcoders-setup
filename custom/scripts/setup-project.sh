@@ -241,10 +241,12 @@ $PERSONALITY_DESC
 
 ## Session Management
 
-- Use \`_project_specs/session/current-state.md\` to track current work
-- Log decisions in \`_project_specs/session/decisions.md\`
+- Use \`/start\` to begin a MARVIN session (loads context, gives briefing)
+- Use \`/end\` to save session state (logs to \`sessions/\`)
+- Use \`/update\` for quick checkpoints
 - Check \`state/current.md\` for priorities
 - Check \`state/goals.md\` for project goals
+- Log decisions in \`_project_specs/decisions.md\`
 
 ---
 
@@ -255,7 +257,83 @@ CLAUDE_EOF
 fi
 
 # ============================================================================
-# Create _project_specs/ structure
+# Create MARVIN sessions/ directory (used by /start and /end commands)
+# ============================================================================
+
+mkdir -p "$PROJECT_DIR/sessions"
+if [ ! -f "$PROJECT_DIR/sessions/.gitkeep" ]; then
+    touch "$PROJECT_DIR/sessions/.gitkeep"
+    created "sessions/.gitkeep"
+fi
+
+# ============================================================================
+# Create MARVIN content/ directory (used by content-shipped skill)
+# ============================================================================
+
+mkdir -p "$PROJECT_DIR/content"
+if [ ! -f "$PROJECT_DIR/content/log.md" ]; then
+    cat > "$PROJECT_DIR/content/log.md" << CONTENT_EOF
+# Content Log
+
+All shipped content, tracked for review against goals.
+
+---
+
+## $(date +%Y)-$(date +%m)
+
+*Add entries as you ship content*
+
+---
+
+**Format:**
+\`\`\`
+### YYYY-MM-DD
+- **[TYPE]** "Title"
+  - URL: {link}
+  - Goal: {Monthly target 1/X, etc.}
+  - Notes: {optional}
+\`\`\`
+
+**Types:** VIDEO, ARTICLE, POST, EVENT, PODCAST, CODE, OTHER
+CONTENT_EOF
+    created "content/log.md"
+else
+    skipped "content/log.md"
+fi
+
+# ============================================================================
+# Create .marvin/ directory (integrations, onboarding)
+# ============================================================================
+
+MARVIN_UPSTREAM="$SCRIPT_DIR/upstream/marvin-template/.marvin"
+if [ -d "$MARVIN_UPSTREAM" ]; then
+    if [ ! -d "$PROJECT_DIR/.marvin" ]; then
+        cp -r "$MARVIN_UPSTREAM" "$PROJECT_DIR/.marvin"
+        created ".marvin/ (integrations, setup, onboarding)"
+    else
+        skipped ".marvin/"
+    fi
+else
+    mkdir -p "$PROJECT_DIR/.marvin"
+    created ".marvin/ (empty — upstream template not found)"
+fi
+
+# ============================================================================
+# Create .env.example from MARVIN template
+# ============================================================================
+
+MARVIN_ENV="$SCRIPT_DIR/upstream/marvin-template/.env.example"
+if [ ! -f "$PROJECT_DIR/.env.example" ]; then
+    if [ -f "$MARVIN_ENV" ]; then
+        cp "$MARVIN_ENV" "$PROJECT_DIR/.env.example"
+        created ".env.example (from MARVIN template)"
+    fi
+else
+    skipped ".env.example"
+fi
+
+# ============================================================================
+# Create _project_specs/ structure (sprint tracking, decisions)
 # ============================================================================
 
 # sprint-status.yaml
@@ -284,34 +362,9 @@ else
     skipped "_project_specs/sprint-status.yaml"
 fi
 
-# session/current-state.md
-mkdir -p "$PROJECT_DIR/_project_specs/session"
-if [ ! -f "$PROJECT_DIR/_project_specs/session/current-state.md" ]; then
-    cat > "$PROJECT_DIR/_project_specs/session/current-state.md" << 'STATE_EOF'
-# Current State
-
-## Active Work
-
-- [No active work yet]
-
-## Context
-
-- Project just initialized
-
-## Next Steps
-
-- [ ] Define project goals
-- [ ] Set up development environment
-- [ ] Start first sprint
-STATE_EOF
-    created "_project_specs/session/current-state.md"
-else
-    skipped "_project_specs/session/current-state.md"
-fi
-
-# session/decisions.md
-if [ ! -f "$PROJECT_DIR/_project_specs/session/decisions.md" ]; then
-    cat > "$PROJECT_DIR/_project_specs/session/decisions.md" << 'DECISIONS_EOF'
+# decisions.md
+if [ ! -f "$PROJECT_DIR/_project_specs/decisions.md" ]; then
+    cat > "$PROJECT_DIR/_project_specs/decisions.md" << 'DECISIONS_EOF'
 # Decisions Log
 
 Record of architectural and design decisions.
@@ -320,29 +373,9 @@ Record of architectural and design decisions.
 |------|----------|-----------|--------|
 | | | | |
 DECISIONS_EOF
-    created "_project_specs/session/decisions.md"
+    created "_project_specs/decisions.md"
 else
-    skipped "_project_specs/session/decisions.md"
-fi
-
-# session/daily/ and session/weekly/
-mkdir -p "$PROJECT_DIR/_project_specs/session/daily"
-if [ ! -f "$PROJECT_DIR/_project_specs/session/daily/.gitkeep" ]; then
-    touch "$PROJECT_DIR/_project_specs/session/daily/.gitkeep"
-    created "_project_specs/session/daily/.gitkeep"
-fi
-
-mkdir -p "$PROJECT_DIR/_project_specs/session/weekly"
-if [ ! -f "$PROJECT_DIR/_project_specs/session/weekly/.gitkeep" ]; then
-    touch "$PROJECT_DIR/_project_specs/session/weekly/.gitkeep"
-    created "_project_specs/session/weekly/.gitkeep"
-fi
-
-# session/archive/ (required by session-management skill for completed sessions)
-mkdir -p "$PROJECT_DIR/_project_specs/session/archive"
-if [ ! -f "$PROJECT_DIR/_project_specs/session/archive/.gitkeep" ]; then
-    touch "$PROJECT_DIR/_project_specs/session/archive/.gitkeep"
-    created "_project_specs/session/archive/.gitkeep"
+    skipped "_project_specs/decisions.md"
 fi
 
 # ============================================================================
@@ -361,37 +394,47 @@ fi
 
 mkdir -p "$PROJECT_DIR/state"
 
-# state/goals.md
+# state/goals.md (MARVIN format)
 if [ ! -f "$PROJECT_DIR/state/goals.md" ]; then
     cat > "$PROJECT_DIR/state/goals.md" << GOALS_EOF
-# Project Goals: $PROJECT_NAME
+# Goals
 
 Last updated: $TODAY
 
-## Primary Goals
+---
+
+## Work Goals
+
+Goals related to your job - KPIs, projects, professional development, team goals.
 
 - [Define your project goals here]
 
-## Milestones
+---
 
-| Milestone | Target Date | Status | Notes |
-|-----------|-------------|--------|-------|
-| | | | |
+## Personal Goals
 
-## Success Criteria
+Goals for life outside work - health, hobbies, relationships, personal growth.
 
-- [Define what success looks like]
+- [Define your personal goals here]
 
 ---
 
-*Update this file as goals evolve.*
+## Tracking
+
+| Goal | Type | Status | Notes |
+|------|------|--------|-------|
+| Complete MARVIN setup | - | In progress | |
+
+---
+
+*Tell MARVIN about your goals during setup, and they'll appear here. You can update these anytime - just say "let's update my goals."*
 GOALS_EOF
     created "state/goals.md"
 else
     skipped "state/goals.md"
 fi
 
-# state/current.md
+# state/current.md (MARVIN format)
 if [ ! -f "$PROJECT_DIR/state/current.md" ]; then
     cat > "$PROJECT_DIR/state/current.md" << CURRENT_EOF
 # Current State
@@ -400,8 +443,8 @@ Last updated: $TODAY
 
 ## Active Priorities
 
-1. Set up project
-2. [Add your priorities here]
+1. Complete MARVIN setup
+2. [Your priorities will go here]
 
 ## Open Threads
 
@@ -413,19 +456,19 @@ Last updated: $TODAY
 
 ---
 
-*Updated at the end of each session.*
+*This file is updated by MARVIN at the end of each session.*
 CURRENT_EOF
     created "state/current.md"
 else
     skipped "state/current.md"
 fi
 
-# state/todos.md
+# state/todos.md (MARVIN format with Follow-ups)
 if [ ! -f "$PROJECT_DIR/state/todos.md" ]; then
     cat > "$PROJECT_DIR/state/todos.md" << TODOS_EOF
 # Todos
 
-Persistent task list that carries across sessions.
+Persistent task list that carries across MARVIN sessions.
 
 **Last updated**: $TODAY
 
@@ -443,11 +486,19 @@ Persistent task list that carries across sessions.
 
 | Task | Completed | Notes |
 |------|-----------|-------|
+| *None yet* | | |
+
+---
+
+## Follow-ups
+
+| Item | Review Date | Notes |
+|------|-------------|-------|
 | | | |
 
 ---
 
-*Updated at session start and end.*
+*This file is updated by MARVIN at session start (load) and session end (save).*
 TODOS_EOF
     created "state/todos.md"
 else
@@ -581,17 +632,26 @@ else
 fi
 
 echo ""
-echo "Next steps:"
-echo "  1. Review and customize CLAUDE.md"
-echo "  2. Run 'claude' to start working with Claude Code"
-echo "  3. Update state/goals.md with your project goals"
 
 if [[ "$ENABLE_BMAD" =~ ^[Yy]$ ]]; then
-    echo "  4. Check _bmad/ for BMAD method files"
+    print_color "$YELLOW" "BMAD Note: If BMAD didn't install (interactive TUI), run manually:"
+    print_color "$YELLOW" "  cd \"$PROJECT_DIR\" && npx bmad-method install"
+    echo ""
 fi
 
 if [[ "$ENABLE_N8N" =~ ^[Yy]$ ]]; then
-    echo "  - n8n configured at: $N8N_URL"
+    print_color "$GREEN" "n8n configured at: $N8N_URL"
+    echo ""
 fi
 
+print_header "Next: Start MARVIN Onboarding"
+
+print_color "$CYAN" "MARVIN is your AI Chief of Staff. To complete setup:"
+echo ""
+echo "  1. cd \"$PROJECT_DIR\""
+echo "  2. Run 'claude'"
+echo "  3. Type '/start' — MARVIN will detect fresh setup and run onboarding"
+echo ""
+print_color "$CYAN" "MARVIN will ask about your goals, communication style,"
+print_color "$CYAN" "and optionally connect integrations (Slack, Jira, etc.)"
 echo ""
