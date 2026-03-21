@@ -57,7 +57,6 @@ custom/
 ├── skills/           # Your SKILL.md files (override upstream)
 ├── commands/         # Your slash commands
 ├── hooks/            # Your git/claude hooks
-├── scripts/          # Helper scripts
 └── templates/        # CLAUDE.md + PROJECT.md templates
 ```
 
@@ -78,45 +77,18 @@ Run `./install.sh --reset` to be prompted for the new package.
 
 ## Per-Project Setup
 
-After the global install, initialize each project:
+After the global install, initialize each project from inside Claude Code:
 
 ```bash
 cd ~/my-project
-~/badcoders-setup/custom/scripts/setup-project.sh
-
-# Or non-interactive with defaults:
-~/badcoders-setup/custom/scripts/setup-project.sh --defaults
-```
-
-This creates in your project:
-
-```
-my-project/
-├── CLAUDE.md                    # Dev rules (TDD, quality gate, code style)
-├── PROJECT.md                   # Project context (stack, commands, dirs)
-├── _project_specs/
-│   ├── sprint-status.yaml       # Sprint tracking
-│   └── decisions.md             # Decision log
-├── state/
-│   ├── goals.md                 # Project goals
-│   ├── current.md               # Current priorities
-│   └── todos.md                 # Persistent task list
-└── sessions/                    # Session logs (/start, /end)
-```
-
-## Two-Step Setup (TL;DR)
-
-```bash
-# Step 1: Global install (once)
-cd ~/badcoders-setup && ./install.sh
-
-# Step 2: Per-project init (each project)
-cd ~/my-project && ~/badcoders-setup/custom/scripts/setup-project.sh
+claude
+> /initialize-project    # Creates CLAUDE.md, _project_specs/, CI/CD, etc.
+> /start                 # Loads context, gives briefing, creates session state
 ```
 
 ## Templates
 
-Two templates are used during per-project setup:
+Two templates are available for new projects:
 
 - **CLAUDE.md** — Development rules (TDD, testing quality gate, pre-commit, code style). Same for every project.
 - **PROJECT.md** — Project-specific context (stack, commands, directories, env vars). Customized per project.
